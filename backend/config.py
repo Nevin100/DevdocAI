@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     DATABASE_ECHO: bool = False
     DATABASE_SSL: bool = False   # dev=False, prod=True (Neon)
+    DATABASE_KEEPALIVE: bool = True   # False lets Neon scale to zero when idle
 
     # JWT:
     JWT_SECRET_KEY: str
@@ -44,11 +45,11 @@ class Settings(BaseSettings):
     # Redis:
     REDIS_URL: str
 
-    # AWS S3:
-    AWS_ACCESS_KEY_ID: str
-    AWS_SECRET_ACCESS_KEY: str
+    # AWS S3 (not used by any code yet, so optional):
+    AWS_ACCESS_KEY_ID: str = ""
+    AWS_SECRET_ACCESS_KEY: str = ""
     AWS_REGION: str = "ap-south-1"
-    S3_BUCKET_NAME: str
+    S3_BUCKET_NAME: str = ""
 
     #LangSmith:
     LANGCHAIN_API_KEY: str
