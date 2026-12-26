@@ -64,8 +64,8 @@ async def store_document(doc_id: str, content: str, metadata: dict) -> str:
     """
     client = get_async_qdrant_client()
 
-    # Generate embedding using sentence-transformers (runs in a thread so the
-    # event loop isn't blocked by the sync HF call)
+    # Generate embedding (all-MiniLM-L6-v2) (runs in a thread so the
+    # event loop isn't blocked by the sync embedding call)
     vector = await asyncio.to_thread(embeddings.embed_query, content)
 
     point = PointStruct(
@@ -101,7 +101,7 @@ async def store_documents_batch(docs: list[dict]) -> list[str]:
 
     client = get_async_qdrant_client()
     try:
-        # ONE embedding call for all docs. HF batches internally and it's
+        # ONE embedding call for all docs. It batches internally and is
         # sync/CPU-bound, so run it in a thread to keep the event loop free.
         contents = [d["content"] for d in docs]
         vectors = await asyncio.to_thread(embeddings.embed_documents, contents)
@@ -138,8 +138,8 @@ async def search_documents(query: str, repo_id: str, top_k: int = 5) -> list[dic
     """
     client = get_async_qdrant_client()
 
-    # Embed the query
-    query_vector = embeddings.embed_query(query)
+    # Embed the query (in a thread, so /health keeps answering on a slow CPU)
+    query_vector = await asyncio.to_thread(embeddings.embed_query, query)
 
     results = await client.search(
         collection_name=settings.QDRANT_COLLECTION_NAME,

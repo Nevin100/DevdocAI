@@ -50,9 +50,10 @@ async def lifespan(app: FastAPI):
     except Exception:
         pass
     print("Pipeline warmed up.")
-    task = asyncio.create_task(keepalive_task())
+    task = asyncio.create_task(keepalive_task()) if settings.DATABASE_KEEPALIVE else None
     yield
-    task.cancel()
+    if task:
+        task.cancel()
     print(f"Shutting down {settings.APP_NAME} v{settings.APP_VERSION}")
 
 

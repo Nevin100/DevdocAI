@@ -76,7 +76,7 @@ Webhook → pr_watcher           ← GitHub webhook re-triggers on every PR merg
 | **Backend** | FastAPI + Python 3.12 |
 | **Frontend** | Next.js + Tailwind CSS + Daisy UI|
 | **LLM** | Groq — openai/gpt-oss-120b (multi-key round-robin pool) |
-| **Embeddings** | sentence-transformers all-MiniLM-L6-v2 (384-dim) |
+| **Embeddings** | all-MiniLM-L6-v2 on ONNX Runtime (384-dim) |
 | **Vector DB** | Qdrant |
 | **Database** | PostgreSQL (Neon prod ) |
 | **Cache** | Redis (Upstash) |
@@ -85,8 +85,7 @@ Webhook → pr_watcher           ← GitHub webhook re-triggers on every PR merg
 | **Tool Protocol** | MCP (Model Context Protocol) |
 | **Auth** | JWT + GitHub OAuth |
 | **Package Manager** | uv |
-| **Deployment** | AWS ECR + ECS Fargate |
-| **CI/CD** | GitHub Actions |
+| **Deployment** | Render free (backend, Docker) + Vercel (frontend) |
 | **34 Themes Support** | Daisy UI |
 ---
 
@@ -143,7 +142,7 @@ devdocai/
 │   ├── cache/
 │   │   └── redis_client.py         ← Upstash Redis caching
 │   ├── vectorstore/
-│   │   ├── embeddings.py           ← HF MiniLM embedding client
+│   │   ├── embeddings.py           ← MiniLM embeddings on ONNX Runtime
 │   │   └── qdrant_store.py         ← Qdrant batch upsert/search
 │   ├── config.py                   ← all env vars, pydantic-settings
 │   ├── create_index.py             ← one-off Qdrant index setup
@@ -169,9 +168,9 @@ devdocai/
 │       └── lib/
 │           ├── api.ts              ← typed API client (ApiError with status)
 │           └── validation.ts
-└── .github/
-    └── workflows/
-        └── deploy.yml              ← build → ECR → ECS Fargate deploy
+├── docs/
+│   └── aws-teardown-checklist.md   ← one-time cleanup of the old AWS setup
+└── docker-compose.yml              ← run backend + frontend locally
 
 ```
 
@@ -191,10 +190,30 @@ Repository  →  DB queries only
 Database
 ```
 
-Deployment
+---
+
+## ☁️ Deployment
+
 ```
-push → GitHub Actions → ECR (:latest) → ECS Fargate (web + background workers in one task)
+Browser → Vercel (Next.js frontend) → api2-devdocai.nevinbali.me → Render free (FastAPI, Docker)
+                                                                      ├── Neon PostgreSQL
+                                                                      ├── Qdrant
+                                                                      └── Upstash Redis
+cron-job.org → GET /health every 10 minutes → Render
 ```
+
+| Part | Where | Notes |
+|---|---|---|
+| **Backend** | Render free web service | Built from `backend/Dockerfile`; Render sets `PORT` |
+| **API domain** | `https://api2-devdocai.nevinbali.me` | Custom domain on the Render service |
+| **Frontend** | Vercel | `NEXT_PUBLIC_API_URL` points to the API domain; redeploy after changing it |
+| **Keepalive** | cron-job.org | Pings `https://api2-devdocai.nevinbali.me/health` every 10 minutes, because a free Render service sleeps after 15 idle minutes |
+
+- **Environment variables** are set in the Render dashboard. [`backend/.env.example`](backend/.env.example) lists all of them.
+- **Memory:** the free instance has 512 MB, so embeddings run on ONNX Runtime instead of PyTorch. The model is baked into the image at build time.
+- **Database:** `DATABASE_URL` uses the direct Neon host with `?ssl=require`. `DATABASE_KEEPALIVE=false` lets Neon scale to zero, and `/health` does not query the database, so the cron ping does not wake it.
+- **Deploys:** Render builds from the branch selected in the service settings. There is no GitHub Actions deploy workflow.
+
 ---
 
 ## 🚀 Getting Started
@@ -290,13 +309,19 @@ Swagger:   http://localhost:8000/docs
 
 | Variable | Required Now | Description |
 |---|---|---|
-| `DATABASE_URL` | ✅ | Neon - PostgreSQL connection string with `+asyncpg` |
+| `DATABASE_URL` | ✅ | `postgresql+asyncpg://...?ssl=require`, direct Neon host (not `-pooler`) |
+| `DATABASE_KEEPALIVE` | ⬜ | Set `false` in production so Neon can scale to zero (default `true`) |
 | `JWT_SECRET_KEY` | ✅ | Random secret for JWT signing |
 | `ENCRYPTION_KEY` | ✅ | Fernet key for token encryption |
 | `GROQ_API_KEY` | ✅ | From [console.groq.com](https://console.groq.com) |
 | `LANGCHAIN_API_KEY` | ✅ | From [smith.langchain.com](https://smith.langchain.com) |
 | `GITHUB_CLIENT_ID` | ✅ | GitHub OAuth App |
 | `GITHUB_CLIENT_SECRET` | ✅ | GitHub OAuth App |
+| `GITHUB_REDIRECT_URI` | ✅ | Frontend callback page, `https://<frontend-domain>/auth/callback` |
+| `FRONTEND_URL` | ✅ | Frontend origin allowed by CORS (default `http://localhost:3000`) |
+| `QDRANT_URL` | ✅ | Qdrant endpoint (default `http://localhost:6333`) |
+| `QDRANT_API_KEY` | ✅ | Required for Qdrant Cloud, empty for local Docker |
+| `QDRANT_COLLECTION_NAME` | ⬜ | Default `devdocai_docs` |
 | `TAVILY_API_KEY` | ✅ | From [tavily.com](https://brave.com/search/api) |
 | `GROQ_API_KEY_2 .. GROQ_API_KEY_6` | ⬜ | Optional extra keys — pool round-robins for speed + 429 resilience |
 | `MAX_REPO_FILES` | ⬜ | Repo-size gate, default 40 (repos above this return 413) |
@@ -326,7 +351,7 @@ repositories.last_processed_commit tracks the diff base so re-runs only re-docum
 | **Phase 4** | Agents (Parser, Generator, Researcher, Chatbot) | ✅ Complete |
 | **Phase 5** | Webhooks + Redis Cache | ✅ Complete |
 | **Phase 6** | Next.js Frontend | ✅ Complete |
-| **Phase 7** | Docker + ECR/ECS Fargate + CI/CD | ✅ Complete |
+| **Phase 7** | Docker + Deployment (Render + Vercel) | ✅ Complete |
 
 ## 🛣️ Roadmap (V2)
 | Phase | What | Status |
