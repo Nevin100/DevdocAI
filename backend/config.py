@@ -45,12 +45,6 @@ class Settings(BaseSettings):
     # Redis:
     REDIS_URL: str
 
-    # AWS S3 (not used by any code yet, so optional):
-    AWS_ACCESS_KEY_ID: str = ""
-    AWS_SECRET_ACCESS_KEY: str = ""
-    AWS_REGION: str = "ap-south-1"
-    S3_BUCKET_NAME: str = ""
-
     #LangSmith:
     LANGCHAIN_API_KEY: str
     LANGCHAIN_TRACING_V2: bool = True

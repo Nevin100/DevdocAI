@@ -20,5 +20,5 @@ ENV HF_HUB_OFFLINE=1
 
 EXPOSE 8000
 
-# Render sets PORT; everywhere else (ECS, docker-compose) it defaults to 8000
+# Render sets PORT; elsewhere (docker-compose, local runs) it defaults to 8000
 CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"]

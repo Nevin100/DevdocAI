@@ -35,9 +35,6 @@ qdrant-client==1.11.3
 # Cache 
 redis==5.1.1
 
-# AWS
-boto3==1.35.23
-
 # HTTP 
 httpx==0.27.2
 
