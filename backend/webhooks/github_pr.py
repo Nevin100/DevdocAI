@@ -78,6 +78,11 @@ async def github_webhook(
     Flow:
     PR merged → GitHub sends webhook → we find the repo → queue pipeline → 202 immediately
     """
+    # Reject unsigned requests before looking at anything else. The signature itself
+    # is verified below, once we know the repo (each repo has its own secret).
+    if not x_hub_signature_256:
+        raise HTTPException(status_code=401, detail="Missing webhook signature")
+
     payload_bytes = await request.body()
     payload = await request.json()
 
@@ -94,7 +99,10 @@ async def github_webhook(
         return {"status": "ignored", "reason": "PR not merged"}
 
     # Get repo info from payload
-    github_repo_id = str(payload["repository"]["id"])
+    github_repo_id = (payload.get("repository") or {}).get("id")
+    if not github_repo_id:
+        raise HTTPException(status_code=400, detail="Missing repository id")
+    github_repo_id = str(github_repo_id)
     pr_number = pr["number"]
     # Get head commit SHA from PR (the commit that was merged)
     head_commit_sha = pr.get("head", {}).get("sha")
@@ -111,13 +119,10 @@ async def github_webhook(
         if not repo:
             return {"status": "ignored", "reason": "repo not connected to DevDocAI"}
 
-        # Verify GitHub signature using repo webhook secret.
-        # A missing header is rejected too, otherwise anyone could skip the check.
+        # Verify GitHub signature using repo webhook secret
         webhook_secret = f"devdocai-{repo.id}"   # secret set when webhook was created
-        if not x_hub_signature_256 or not verify_github_signature(
-            payload_bytes, x_hub_signature_256, webhook_secret
-        ):
-            raise HTTPException(status_code=401, detail="Missing or invalid webhook signature")
+        if not verify_github_signature(payload_bytes, x_hub_signature_256, webhook_secret):
+            raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
         # Get repo owner's GitHub token
         user_result = await db.execute(
