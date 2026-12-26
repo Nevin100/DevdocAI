@@ -329,6 +329,17 @@ Swagger:   http://localhost:8000/docs
 
 ---
 
+## 🔄 GitHub Webhook
+
+To update docs on every PR merge, add a webhook in the connected repo (Settings → Webhooks):
+
+- **Payload URL:** `https://api2-devdocai.nevinbali.me/webhooks/github`
+- **Content type:** `application/json`
+- **Secret:** `devdocai-<repo id>`, where the id is the DevDocAI repository UUID (not GitHub's numeric id). Required: unsigned requests get a 401.
+- **Events:** Pull requests
+
+---
+
 ## 📊 Database Schema
 
 ```

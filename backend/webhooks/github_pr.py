@@ -111,11 +111,13 @@ async def github_webhook(
         if not repo:
             return {"status": "ignored", "reason": "repo not connected to DevDocAI"}
 
-        # Verify GitHub signature using repo webhook secret
-        if x_hub_signature_256:
-            webhook_secret = f"devdocai-{repo.id}"   # secret set when webhook was created
-            if not verify_github_signature(payload_bytes, x_hub_signature_256, webhook_secret):
-                raise HTTPException(status_code=401, detail="Invalid webhook signature")
+        # Verify GitHub signature using repo webhook secret.
+        # A missing header is rejected too, otherwise anyone could skip the check.
+        webhook_secret = f"devdocai-{repo.id}"   # secret set when webhook was created
+        if not x_hub_signature_256 or not verify_github_signature(
+            payload_bytes, x_hub_signature_256, webhook_secret
+        ):
+            raise HTTPException(status_code=401, detail="Missing or invalid webhook signature")
 
         # Get repo owner's GitHub token
         user_result = await db.execute(
